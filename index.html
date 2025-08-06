@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Simulador de Precisión</title>
+  <style>
+    html, body {
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      margin: 0;
+      height: 100%;
+    }
+    body {
+      background: url('https://media.discordapp.net/attachments/1310428151528161281/1310428548166844457/Captura_de_pantalla_249.png?ex=689211f0&is=6890c070&hm=83e096c45b47ef472459a2b2a8c956c90a98a0b6f3d8c678fbe883dc4f45d2d5&=&format=webp&quality=lossless&width=1061&height=597') no-repeat center center fixed;
+      background-size: cover;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      height: 100vh;
+      text-shadow: 1px 1px 5px black;
+    }
+    h1, h2 {
+      margin: 5px;
+      text-align: center;
+      user-select: none;
+    }
+    #credit {
+      font-size: 14px;
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      opacity: 0.7;
+      user-select: none;
+      text-shadow: 1px 1px 3px black;
+    }
+    #barContainer {
+      position: relative;
+      width: 500px;
+      height: 40px;
+      background: rgba(42, 31, 20, 0.85);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 20px 0;
+      box-shadow: 0 0 10px #000;
+    }
+    #greenZone {
+      position: absolute;
+      height: 100%;
+      background: #6fcf97;
+    }
+    #yellowLine {
+      position: absolute;
+      width: 3px;
+      height: 100%;
+      background: yellow;
+    }
+    #controls {
+      margin: 10px 0;
+      user-select: none;
+    }
+    label {
+      margin: 0 10px;
+    }
+    #result {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 10px;
+      text-shadow: 1px 1px 4px black;
+      user-select: none;
+    }
+    #counters {
+      font-size: 18px;
+      margin-top: 10px;
+      user-select: none;
+      text-shadow: 1px 1px 3px black;
+    }
+    @keyframes flashGreen {
+      0%, 100% { background-color: #6fcf97; }
+      50% { background-color: #b2f5d4; }
+    }
+    @keyframes flashRed {
+      0%, 100% { background-color: #e74c3c; }
+      50% { background-color: #f19494; }
+    }
+    .flash-green {
+      animation: flashGreen 0.5s ease-in-out;
+    }
+    .flash-red {
+      animation: flashRed 0.5s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="credit">Creado por Anónimo</div>
+  <h1>creado por anonimo😎</h1>
+  <h2>Solo españoles porque aquí somos las bestias</h2>
+  <div id="controls">
+    <label>Velocidad:
+      <input type="number" id="speedControl" value="2" step="0.1" min="0.1">
+    </label>
+    <label>Tamaño de zona verde (%):
+      <input type="number" id="greenSizeControl" value="20" step="1" min="5" max="100">
+    </label>
+    <button onclick="resetGame()">Reiniciar</button>
+  </div>
+  <div id="barContainer">
+    <div id="greenZone"></div>
+    <div id="yellowLine"></div>
+  </div>
+  <div id="result"></div>
+  <div id="counters">
+    Aciertos: <span id="hits">0</span> |
+    Fallos: <span id="misses">0</span> |
+    🏆 Récord: <span id="record">0</span>
+  </div>
+  <script>
+    const yellowLine = document.getElementById("yellowLine");
+    const greenZone = document.getElementById("greenZone");
+    const result = document.getElementById("result");
+    const speedControl = document.getElementById("speedControl");
+    const greenSizeControl = document.getElementById("greenSizeControl");
+    const hitsDisplay = document.getElementById("hits");
+    const missesDisplay = document.getElementById("misses");
+    const recordDisplay = document.getElementById("record");
+
+    const soundSuccess = new Audio("https://actions.google.com/sounds/v1/human_voices/crowd_cheer.ogg");
+    const soundFail = new Audio("https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg");
+
+    let position = 0;
+    let direction = 1;
+    let speed = parseFloat(speedControl.value);
+    let animationFrame;
+    let isPaused = false;
+
+    let hits = 0;
+    let misses = 0;
+    let record = parseInt(localStorage.getItem("recordPrecision") || "0");
+    recordDisplay.textContent = record;
+
+    function updateGreenZone() {
+      const containerWidth = 500;
+      const greenWidthPercent = parseInt(greenSizeControl.value);
+      const greenWidth = (greenWidthPercent / 100) * containerWidth;
+      const randomLeft = Math.random() * (containerWidth - greenWidth);
+      greenZone.style.width = greenWidth + "px";
+      greenZone.style.left = randomLeft + "px";
+    }
+
+    function resetGame() {
+      position = 0;
+      direction = 1;
+      speed = parseFloat(speedControl.value);
+      updateGreenZone();
+      result.textContent = "";
+      if (!animationFrame) {
+        animationFrame = requestAnimationFrame(update);
+      }
+      isPaused = false;
+    }
+
+    function update() {
+      if (!isPaused) {
+        position += direction * speed;
+        if (position <= 0 || position >= 497) direction *= -1;
+        yellowLine.style.left = position + "px";
+      }
+      animationFrame = requestAnimationFrame(update);
+    }
+
+    function checkHit() {
+      if (isPaused) return;
+      isPaused = true;
+
+      const lineRect = yellowLine.getBoundingClientRect();
+      const greenRect = greenZone.getBoundingClientRect();
+
+      if (
+        lineRect.left >= greenRect.left &&
+        lineRect.right <= greenRect.right
+      ) {
+        result.textContent = "✅ ¡Le diste! ¡La bestia🤯💥!";
+        result.style.color = "#6fcf97";
+        greenZone.classList.add("flash-green");
+        soundSuccess.play();
+        hits++;
+        hitsDisplay.textContent = hits;
+
+        if (hits > record) {
+          record = hits;
+          localStorage.setItem("recordPrecision", record);
+          recordDisplay.textContent = record;
+        }
+
+        setTimeout(() => greenZone.classList.remove("flash-green"), 500);
+      } else {
+        result.textContent = "❌ Fallaste. ¡das asco🤢🤮!";
+        result.style.color = "#e74c3c";
+        greenZone.classList.add("flash-red");
+        soundFail.play();
+        misses++;
+        missesDisplay.textContent = misses;
+        setTimeout(() => greenZone.classList.remove("flash-red"), 500);
+      }
+
+      setTimeout(() => {
+        resetGame();
+      }, 1000);
+    }
+
+    // Eventos mejorados para móvil y PC:
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        checkHit();
+      }
+    });
+
+    document.addEventListener("touchstart", checkHit, { passive: true });
+    document.addEventListener("touchend", checkHit);
+    document.addEventListener("pointerdown", checkHit);
+
+    speedControl.addEventListener("input", () => {
+      speed = parseFloat(speedControl.value);
+    });
+
+    greenSizeControl.addEventListener("input", () => {
+      updateGreenZone();
+    });
+
+    updateGreenZone();
+    update();
+  </script>
+</body>
+</html>
+
